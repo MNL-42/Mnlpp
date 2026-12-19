@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon Catalogue</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2F5D50">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--g:#2F5D50;--l:#E8F0EC;--t:#1b1b1b;--bg:#fff;--c:#f6f6f6;--b:#ddd}
+@media(prefers-color-scheme:dark){:root{--l:#24332e;--t:#eee;--bg:#121212;--c:#1c1c1c;--b:#333}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--t);padding-bottom:70px}
+header{background:var(--g);color:#fff;padding:14px 16px;font-size:18px;font-weight:700}
+main{padding:12px;max-width:640px;margin:auto}
+.card{background:var(--c);border:1px solid var(--b);border-radius:12px;padding:12px;margin-bottom:10px}
+label{display:block;font-size:13px;margin:8px 0 3px}
+input,select{width:100%;padding:10px;font-size:16px;border:1px solid var(--b);border-radius:8px;background:var(--bg);color:var(--t)}
+button{background:var(--g);color:#fff;border:0;border-radius:8px;padding:11px 14px;font-size:15px;margin-top:8px;margin-right:6px}
+button.s{background:transparent;color:var(--g);border:1px solid var(--g)}
+button.r{background:#b3261e}
+.row{display:flex;gap:8px}.row>*{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--b)}
+nav button{flex:1;margin:0;border-radius:0;background:transparent;color:var(--t);padding:16px 4px}
+nav button.on{background:var(--l);color:var(--g);font-weight:700}
+.big{font-size:22px;font-weight:700;color:var(--g)}
+.muted{font-size:13px;opacity:.7}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>Mon Catalogue</header>
+<main>
+<section id="p-prod">
+ <div class="card">
+  <b>Ajouter un produit</b>
+  <label>Nom</label><input id="n" placeholder="Ex : Lotion éclat">
+  <div class="row"><div><label>Prix (USD)</label><input id="pr" type="number" inputmode="decimal" placeholder="10"></div>
+  <div><label>Commission (%)</label><input id="co" type="number" inputmode="decimal" value="15"></div></div>
+  <label>Vendeur / contact</label><input id="v" placeholder="Nom ou numéro du fournisseur">
+  <button onclick="add()">Ajouter</button>
+ </div>
+ <div id="list"></div>
+</section>
+<section id="p-ventes" class="hide">
+ <div class="card"><div class="muted">Commission totale gagnée</div><div class="big" id="tot">0 $</div><div class="muted" id="totfc"></div></div>
+ <div id="sales"></div>
+</section>
+<section id="p-reglages" class="hide">
+ <div class="card">
+  <label>Mon numéro WhatsApp (avec indicatif, sans +)</label><input id="wa" inputmode="numeric" placeholder="243XXXXXXXXX" onchange="saveS()">
+  <label>Taux : 1 USD = ... FC</label><input id="tx" type="number" inputmode="decimal" onchange="saveS()">
+  <label>Signature des messages</label><input id="sig" placeholder="Ex : Livraison à Kinshasa" onchange="saveS()">
+  <button class="s" onclick="exportD()">Copier mes données</button>
+ </div>
+</section>
+</main>
+<nav>
+ <button class="on" onclick="tab('prod',this)">Produits</button>
+ <button onclick="tab('ventes',this)">Ventes</button>
+ <button onclick="tab('reglages',this)">Réglages</button>
+</nav>
+<script>
+const K='cat_v1';
+let D;
+function load(){try{D=JSON.parse(localStorage.getItem(K))}catch(e){D=null}
+ if(!D)D={prods:[],sales:[],s:{wa:'',tx:2250,sig:'Livraison à Kinshasa'}}}
+function save(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function fmt(n){return Math.round(n).toLocaleString('fr-FR')}
+function tab(n,b){['prod','ventes','reglages'].forEach(x=>$('p-'+x).classList.toggle('hide',x!==n));
+ document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');render()}
+function add(){const n=$('n').value.trim(),p=parseFloat($('pr').value);if(!n||!(p>0))return alert('Nom et prix requis');
+ D.prods.push({id:Date.now(),n,p,c:parseFloat($('co').value)||0,v:$('v').value.trim()});
+ $('n').value='';$('pr').value='';$('v').value='';save();render()}
+function del(id){if(confirm('Supprimer ce produit ?')){D.prods=D.prods.filter(x=>x.id!==id);save();render()}}
+function msg(p){return `✨ ${p.n}\nPrix : ${p.p} $ (${fmt(p.p*D.s.tx)} FC)\n${D.s.sig||''}\nÉcrivez-moi pour commander.`}
+function share(id){const p=D.prods.find(x=>x.id===id);const t=encodeURIComponent(msg(p));window.open('https://wa.me/?text='+t,'_blank')}
+function copy(id){const p=D.prods.find(x=>x.id===id);
+ if(navigator.clipboard)navigator.clipboard.writeText(msg(p)).then(()=>alert('Message copié'));else prompt('Copie :',msg(p))}
+function sold(id){const p=D.prods.find(x=>x.id===id);const q=parseInt(prompt('Combien vendus ?','1'));if(!(q>0))return;
+ D.sales.push({d:new Date().toISOString().slice(0,10),n:p.n,q,com:p.p*p.c/100*q,tot:p.p*q});save();alert('Vente enregistrée')}
+function render(){
+ $('list').innerHTML=D.prods.length?D.prods.map(p=>`<div class="card"><b>${esc(p.n)}</b>
+ <div class="big">${p.p} $ <span class="muted">≈ ${fmt(p.p*D.s.tx)} FC</span></div>
+ <div class="muted">Ma commission : ${(p.p*p.c/100).toFixed(2)} $ (${p.c} %) ${p.v?'· '+esc(p.v):''}</div>
+ <button onclick="share(${p.id})">WhatsApp</button><button class="s" onclick="copy(${p.id})">Copier</button>
+ <button class="s" onclick="sold(${p.id})">Vendu</button><button class="r" onclick="del(${p.id})">X</button></div>`).join(''):'<div class="muted" style="padding:14px">Aucun produit. Ajoute le premier ci-dessus.</div>';
+ const t=D.sales.reduce((a,s)=>a+s.com,0);$('tot').textContent=t.toFixed(2)+' $';$('totfc').textContent='≈ '+fmt(t*D.s.tx)+' FC';
+ $('sales').innerHTML=D.sales.slice().reverse().map(s=>`<div class="card">${s.d} · ${esc(s.n)} ×${s.q}<br><b>+${s.com.toFixed(2)} $</b> <span class="muted">(vente ${s.tot.toFixed(2)} $)</span></div>`).join('');
+ $('wa').value=D.s.wa;$('tx').value=D.s.tx;$('sig').value=D.s.sig}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function saveS(){D.s.wa=$('wa').value.trim();D.s.tx=parseFloat($('tx').value)||2250;D.s.sig=$('sig').value;save();render()}
+function exportD(){const t=JSON.stringify(D);if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('Données copiées'));else prompt('Copie :',t)}
+load();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
